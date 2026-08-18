@@ -29,6 +29,11 @@ export default function AdminDashboard() {
   const [feedbackText, setFeedbackText] = useState("");
   const [savingFeedback, setSavingFeedback] = useState(false);
 
+  const [resetId, setResetId] = useState(null);
+  const [resetPassword, setResetPassword] = useState("");
+  const [resetError, setResetError] = useState("");
+  const [resettingPassword, setResettingPassword] = useState(false);
+
   const [showAddForm, setShowAddForm] = useState(false);
   const [addForm, setAddForm] = useState(EMPTY_ADD);
   const [addError, setAddError] = useState("");
@@ -161,6 +166,44 @@ export default function AdminDashboard() {
     }
   }
 
+  function startReset(user) {
+    setResetId(user._id);
+    setResetPassword("");
+    setResetError("");
+  }
+
+  function cancelReset() {
+    setResetId(null);
+    setResetPassword("");
+    setResetError("");
+  }
+
+  async function saveReset(id) {
+    if (resetPassword.length < 8) {
+      setResetError("Password must be at least 8 characters.");
+      return;
+    }
+    setResettingPassword(true);
+    setResetError("");
+    try {
+      const res = await fetch(`/api/users/${id}/password`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: resetPassword }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setResetError(data.error || "Failed to reset password.");
+        return;
+      }
+      cancelReset();
+    } catch {
+      setResetError("Network error while resetting password.");
+    } finally {
+      setResettingPassword(false);
+    }
+  }
+
   async function handleDelete(user) {
     const confirmed = window.confirm(
       `Delete ${user.firstName} ${user.lastName} (${user.email})? This cannot be undone.`
@@ -279,7 +322,7 @@ export default function AdminDashboard() {
                   onChange={(e) => setAddForm((f) => ({ ...f, dob: e.target.value }))}
                 />
                 <input
-                  type="password"
+                  type="text"
                   placeholder="Initial Password"
                   minLength={8}
                   required
@@ -395,6 +438,9 @@ export default function AdminDashboard() {
                             <button className="btn btn-outline" onClick={() => startFeedback(user)}>
                               Feedback
                             </button>
+                            <button className="btn btn-outline" onClick={() => startReset(user)}>
+                              Reset Password
+                            </button>
                             <button className={styles.deleteBtn} onClick={() => handleDelete(user)}>
                               Delete
                             </button>
@@ -420,6 +466,32 @@ export default function AdminDashboard() {
                                 {savingFeedback ? "Saving…" : "Save Feedback"}
                               </button>
                               <button className="btn btn-outline" onClick={cancelFeedback}>
+                                Cancel
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      )}
+                      {resetId === user._id && (
+                        <tr key={`${user._id}-reset`}>
+                          <td colSpan={8} className={styles.feedbackRow}>
+                            {resetError && <div className={styles.error}>{resetError}</div>}
+                            <input
+                              type="text"
+                              className={styles.resetInput}
+                              placeholder="New password (visible, min 8 characters)"
+                              value={resetPassword}
+                              onChange={(e) => setResetPassword(e.target.value)}
+                            />
+                            <div className={styles.actionsCell}>
+                              <button
+                                className="btn btn-primary"
+                                disabled={resettingPassword}
+                                onClick={() => saveReset(user._id)}
+                              >
+                                {resettingPassword ? "Saving…" : "Save New Password"}
+                              </button>
+                              <button className="btn btn-outline" onClick={cancelReset}>
                                 Cancel
                               </button>
                             </div>
