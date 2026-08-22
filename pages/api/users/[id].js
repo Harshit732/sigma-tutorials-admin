@@ -3,6 +3,7 @@ import User from "@/models/User";
 import { isAdminRequest } from "@/lib/auth";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const PHONE_RE = /^\+\d{1,3}\d{10}$/;
 const ALLOWED_FIELDS = ["firstName", "lastName", "email", "phone", "dob", "approved", "feedback"];
 
 export default async function handler(req, res) {
@@ -23,6 +24,9 @@ export default async function handler(req, res) {
         if (body[field] === undefined) continue;
         if (field === "email" && !EMAIL_RE.test(body.email)) {
           return res.status(400).json({ error: "Enter a valid email address." });
+        }
+        if (field === "phone" && !PHONE_RE.test(body.phone)) {
+          return res.status(400).json({ error: "Enter a valid phone number (country code + 10 digits)." });
         }
         if (field === "dob") {
           updates.dob = new Date(body.dob);

@@ -2,8 +2,19 @@ import { Fragment, useEffect, useState } from "react";
 import Head from "next/head";
 import { useRouter } from "next/router";
 import styles from "@/styles/Admin.module.css";
+import { PACKAGES } from "@/lib/packages";
 
 const EMPTY_EDIT = { firstName: "", lastName: "", email: "", phone: "", dob: "" };
+
+// Stored phone numbers look like "+919876543210"; the edit/add forms only
+// ever show/collect the 10-digit local number, with +91 as a fixed prefix.
+function last10Digits(phone) {
+  return (phone || "").replace(/\D/g, "").slice(-10);
+}
+
+function onlyDigits(value) {
+  return value.replace(/\D/g, "").slice(0, 10);
+}
 const EMPTY_ADD = {
   firstName: "",
   lastName: "",
@@ -33,6 +44,11 @@ export default function AdminDashboard() {
   const [resetPassword, setResetPassword] = useState("");
   const [resetError, setResetError] = useState("");
   const [resettingPassword, setResettingPassword] = useState(false);
+
+  const [packageEditId, setPackageEditId] = useState(null);
+  const [packageForm, setPackageForm] = useState({ packageId: "", totalMocks: 0 });
+  const [packageError, setPackageError] = useState("");
+  const [savingPackage, setSavingPackage] = useState(false);
 
   const [showAddForm, setShowAddForm] = useState(false);
   const [addForm, setAddForm] = useState(EMPTY_ADD);
@@ -100,7 +116,7 @@ export default function AdminDashboard() {
       firstName: user.firstName,
       lastName: user.lastName,
       email: user.email,
-      phone: user.phone,
+      phone: last10Digits(user.phone),
       dob: user.dob ? user.dob.slice(0, 10) : "",
     });
   }
@@ -111,13 +127,17 @@ export default function AdminDashboard() {
   }
 
   async function saveEdit(id) {
+    if (editForm.phone.length !== 10) {
+      setError("Enter a valid 10-digit phone number.");
+      return;
+    }
     setSaving(true);
     setError("");
     try {
       const res = await fetch(`/api/users/${id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(editForm),
+        body: JSON.stringify({ ...editForm, phone: `+91${editForm.phone}` }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -204,6 +224,48 @@ export default function AdminDashboard() {
     }
   }
 
+  function startPackageEdit(user) {
+    setPackageEditId(user._id);
+    setPackageForm({
+      packageId: user.package?.packageId || PACKAGES[0].id,
+      totalMocks: user.package?.totalMocks ?? PACKAGES[0].defaultMocks,
+    });
+    setPackageError("");
+  }
+
+  function cancelPackageEdit() {
+    setPackageEditId(null);
+    setPackageError("");
+  }
+
+  function selectPackage(packageId) {
+    const pkg = PACKAGES.find((p) => p.id === packageId);
+    setPackageForm({ packageId, totalMocks: pkg ? pkg.defaultMocks : 0 });
+  }
+
+  async function savePackage(id) {
+    setSavingPackage(true);
+    setPackageError("");
+    try {
+      const res = await fetch(`/api/users/${id}/package`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(packageForm),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setPackageError(data.error || "Failed to assign package.");
+        return;
+      }
+      setUsers((prev) => prev.map((u) => (u._id === id ? data.user : u)));
+      cancelPackageEdit();
+    } catch {
+      setPackageError("Network error while assigning package.");
+    } finally {
+      setSavingPackage(false);
+    }
+  }
+
   async function handleDelete(user) {
     const confirmed = window.confirm(
       `Delete ${user.firstName} ${user.lastName} (${user.email})? This cannot be undone.`
@@ -226,12 +288,16 @@ export default function AdminDashboard() {
   async function handleAddSubmit(e) {
     e.preventDefault();
     setAddError("");
+    if (addForm.phone.length !== 10) {
+      setAddError("Enter a valid 10-digit phone number.");
+      return;
+    }
     setAdding(true);
     try {
       const res = await fetch("/api/users", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(addForm),
+        body: JSON.stringify({ ...addForm, phone: `+91${addForm.phone}` }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -309,12 +375,18 @@ export default function AdminDashboard() {
                   value={addForm.email}
                   onChange={(e) => setAddForm((f) => ({ ...f, email: e.target.value }))}
                 />
-                <input
-                  placeholder="Phone"
-                  required
-                  value={addForm.phone}
-                  onChange={(e) => setAddForm((f) => ({ ...f, phone: e.target.value }))}
-                />
+                <div className={styles.phoneRow}>
+                  <span className={styles.countryCode}>+91</span>
+                  <input
+                    type="tel"
+                    inputMode="numeric"
+                    placeholder="10-digit number"
+                    maxLength={10}
+                    required
+                    value={addForm.phone}
+                    onChange={(e) => setAddForm((f) => ({ ...f, phone: onlyDigits(e.target.value) }))}
+                  />
+                </div>
                 <input
                   type="date"
                   required
@@ -358,6 +430,8 @@ export default function AdminDashboard() {
                     <th>Phone</th>
                     <th>Date of Birth</th>
                     <th>Approved</th>
+                    <th>Package</th>
+                    <th>Mocks</th>
                     <th></th>
                   </tr>
                 </thead>
@@ -389,10 +463,16 @@ export default function AdminDashboard() {
                             />
                           </td>
                           <td>
-                            <input
-                              value={editForm.phone}
-                              onChange={(e) => setEditForm((f) => ({ ...f, phone: e.target.value }))}
-                            />
+                            <div className={styles.phoneRow}>
+                              <span className={styles.countryCode}>+91</span>
+                              <input
+                                type="tel"
+                                inputMode="numeric"
+                                maxLength={10}
+                                value={editForm.phone}
+                                onChange={(e) => setEditForm((f) => ({ ...f, phone: onlyDigits(e.target.value) }))}
+                              />
+                            </div>
                           </td>
                           <td>
                             <input
@@ -401,6 +481,8 @@ export default function AdminDashboard() {
                               onChange={(e) => setEditForm((f) => ({ ...f, dob: e.target.value }))}
                             />
                           </td>
+                          <td>—</td>
+                          <td>—</td>
                           <td>—</td>
                           <td className={styles.actionsCell}>
                             <button className="btn btn-primary" disabled={saving} onClick={() => saveEdit(user._id)}>
@@ -431,6 +513,10 @@ export default function AdminDashboard() {
                               {user.approved ? "Approved" : "Pending"}
                             </label>
                           </td>
+                          <td>{user.package?.name || "—"}</td>
+                          <td>
+                            <MockProgress user={user} />
+                          </td>
                           <td className={styles.actionsCell}>
                             <button className="btn btn-outline" onClick={() => startEdit(user)}>
                               Edit
@@ -441,6 +527,9 @@ export default function AdminDashboard() {
                             <button className="btn btn-outline" onClick={() => startReset(user)}>
                               Reset Password
                             </button>
+                            <button className="btn btn-outline" onClick={() => startPackageEdit(user)}>
+                              Package
+                            </button>
                             <button className={styles.deleteBtn} onClick={() => handleDelete(user)}>
                               Delete
                             </button>
@@ -450,7 +539,7 @@ export default function AdminDashboard() {
 
                       {feedbackId === user._id && (
                         <tr key={`${user._id}-feedback`}>
-                          <td colSpan={8} className={styles.feedbackRow}>
+                          <td colSpan={10} className={styles.feedbackRow}>
                             <textarea
                               rows={3}
                               placeholder="Write feedback for this student — they'll see it on their dashboard."
@@ -474,7 +563,7 @@ export default function AdminDashboard() {
                       )}
                       {resetId === user._id && (
                         <tr key={`${user._id}-reset`}>
-                          <td colSpan={8} className={styles.feedbackRow}>
+                          <td colSpan={10} className={styles.feedbackRow}>
                             {resetError && <div className={styles.error}>{resetError}</div>}
                             <input
                               type="text"
@@ -498,11 +587,52 @@ export default function AdminDashboard() {
                           </td>
                         </tr>
                       )}
+                      {packageEditId === user._id && (
+                        <tr key={`${user._id}-package`}>
+                          <td colSpan={10} className={styles.feedbackRow}>
+                            {packageError && <div className={styles.error}>{packageError}</div>}
+                            <div className={styles.packageEditRow}>
+                              <select
+                                value={packageForm.packageId}
+                                onChange={(e) => selectPackage(e.target.value)}
+                              >
+                                {PACKAGES.map((p) => (
+                                  <option key={p.id} value={p.id}>
+                                    {p.name}
+                                  </option>
+                                ))}
+                              </select>
+                              <input
+                                type="number"
+                                min={0}
+                                className={styles.mockCountInput}
+                                value={packageForm.totalMocks}
+                                onChange={(e) =>
+                                  setPackageForm((f) => ({ ...f, totalMocks: Number(e.target.value) }))
+                                }
+                              />
+                              <span className={styles.muted}>mocks</span>
+                            </div>
+                            <div className={styles.actionsCell}>
+                              <button
+                                className="btn btn-primary"
+                                disabled={savingPackage}
+                                onClick={() => savePackage(user._id)}
+                              >
+                                {savingPackage ? "Saving…" : "Assign Package"}
+                              </button>
+                              <button className="btn btn-outline" onClick={cancelPackageEdit}>
+                                Cancel
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      )}
                     </Fragment>
                   ))}
                   {users.length === 0 && (
                     <tr>
-                      <td colSpan={8} className={styles.emptyRow}>
+                      <td colSpan={10} className={styles.emptyRow}>
                         No students have registered yet.
                       </td>
                     </tr>
@@ -514,6 +644,29 @@ export default function AdminDashboard() {
         </main>
       </div>
     </>
+  );
+}
+
+function MockProgress({ user }) {
+  const mocks = user.mocks || [];
+  const total = user.package?.totalMocks || 0;
+  if (!total) return <span className={styles.muted}>—</span>;
+
+  const analyzed = mocks.filter((m) => m.status === "analyzed").length;
+  const flagged = mocks.filter((m) => m.mentorAlert?.triggered);
+
+  return (
+    <span className={styles.mockProgress}>
+      {analyzed}/{total} analyzed
+      {flagged.length > 0 && (
+        <span
+          className={styles.alertBadge}
+          title={flagged.map((m) => `Mock #${m.number}: ${m.mentorAlert.reason}`).join("\n")}
+        >
+          {flagged.length} alert{flagged.length === 1 ? "" : "s"}
+        </span>
+      )}
+    </span>
   );
 }
 

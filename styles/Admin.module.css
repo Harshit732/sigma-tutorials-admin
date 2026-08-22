@@ -179,6 +179,29 @@
   font-size: 0.85rem;
 }
 
+.phoneRow {
+  display: flex;
+  align-items: stretch;
+}
+
+.countryCode {
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+  border: 1px solid var(--color-border);
+  border-right: none;
+  border-radius: var(--radius-sm) 0 0 var(--radius-sm);
+  background: var(--color-bg-alt);
+  color: var(--color-text-muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.phoneRow input {
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+}
+
 .avatar {
   width: 34px;
   height: 34px;
@@ -266,4 +289,50 @@
   text-align: center;
   color: var(--color-text-muted);
   padding: 32px !important;
+}
+
+.packageEditRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.packageEditRow select {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: inherit;
+  font-size: 0.88rem;
+}
+
+.mockCountInput {
+  width: 80px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: inherit;
+  font-size: 0.88rem;
+}
+
+.mockProgress {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.alertBadge {
+  display: inline-block;
+  background: #c0392b;
+  color: #fff;
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: default;
 }

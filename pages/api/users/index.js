@@ -4,6 +4,8 @@ import User from "@/models/User";
 import { isAdminRequest } from "@/lib/auth";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// A "+" country code (1-3 digits) followed by exactly 10 digits, e.g. +919876543210.
+const PHONE_RE = /^\+\d{1,3}\d{10}$/;
 
 export default async function handler(req, res) {
   if (!isAdminRequest(req)) {
@@ -26,6 +28,9 @@ export default async function handler(req, res) {
       }
       if (!EMAIL_RE.test(email)) {
         return res.status(400).json({ error: "Enter a valid email address." });
+      }
+      if (!PHONE_RE.test(phone)) {
+        return res.status(400).json({ error: "Enter a valid phone number (country code + 10 digits)." });
       }
       if (String(password).length < 8) {
         return res.status(400).json({ error: "Password must be at least 8 characters." });
