@@ -3,6 +3,7 @@ import Head from "next/head";
 import { useRouter } from "next/router";
 import styles from "@/styles/Admin.module.css";
 import { PACKAGES } from "@/lib/packages";
+import { QUESTIONS_PER_MOCK } from "@/lib/errorCodes";
 
 const EMPTY_EDIT = { firstName: "", lastName: "", email: "", phone: "", dob: "" };
 
@@ -49,6 +50,12 @@ export default function AdminDashboard() {
   const [packageForm, setPackageForm] = useState({ packageId: "", totalMocks: 0 });
   const [packageError, setPackageError] = useState("");
   const [savingPackage, setSavingPackage] = useState(false);
+
+  const [mockEditId, setMockEditId] = useState(null);
+  const [mockForm, setMockForm] = useState({ mockNumber: 1, sealToken: "", answerKey: "" });
+  const [mockError, setMockError] = useState("");
+  const [mockNotice, setMockNotice] = useState("");
+  const [savingMock, setSavingMock] = useState(false);
 
   const [showAddForm, setShowAddForm] = useState(false);
   const [addForm, setAddForm] = useState(EMPTY_ADD);
@@ -266,6 +273,71 @@ export default function AdminDashboard() {
     }
   }
 
+
+  function mockOf(user, number) {
+    return (user.mocks || []).find((m) => m.number === number) || null;
+  }
+
+  function startMockEdit(user, number) {
+    const first = number ?? (user.mocks?.[0]?.number || 1);
+    const mock = mockOf(user, first);
+    setMockEditId(user._id);
+    setMockForm({
+      mockNumber: first,
+      // The stored value is the full CLAT-M<n>-<token>; the mentor only ever
+      // types the token part, so strip the prefix rather than making them
+      // retype a format the system generates anyway.
+      sealToken: (mock?.sealCode || "").replace(/^CLAT-M\d+-/, ""),
+      answerKey: (mock?.answerKey || []).map((k) => k.correct).join(""),
+    });
+    setMockError("");
+    setMockNotice("");
+  }
+
+  function selectMockNumber(user, number) {
+    const mock = mockOf(user, number);
+    setMockForm({
+      mockNumber: number,
+      sealToken: (mock?.sealCode || "").replace(/^CLAT-M\d+-/, ""),
+      answerKey: (mock?.answerKey || []).map((k) => k.correct).join(""),
+    });
+    setMockError("");
+    setMockNotice("");
+  }
+
+  function cancelMockEdit() {
+    setMockEditId(null);
+    setMockError("");
+    setMockNotice("");
+  }
+
+  async function saveMock(id) {
+    setSavingMock(true);
+    setMockError("");
+    setMockNotice("");
+    try {
+      const res = await fetch(`/api/users/${id}/mock`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mockNumber: mockForm.mockNumber,
+          sealToken: mockForm.sealToken,
+          answerKey: mockForm.answerKey,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setMockError(data.error || "Failed to update this mock.");
+        return;
+      }
+      setUsers((prev) => prev.map((u) => (u._id === id ? data.user : u)));
+      setMockNotice(`Mock ${mockForm.mockNumber} saved.`);
+    } catch {
+      setMockError("Network error while updating the mock.");
+    } finally {
+      setSavingMock(false);
+    }
+  }
   async function handleDelete(user) {
     const confirmed = window.confirm(
       `Delete ${user.firstName} ${user.lastName} (${user.email})? This cannot be undone.`
@@ -530,6 +602,13 @@ export default function AdminDashboard() {
                             <button className="btn btn-outline" onClick={() => startPackageEdit(user)}>
                               Package
                             </button>
+                            <button
+                              className="btn btn-outline"
+                              disabled={!(user.mocks || []).length}
+                              onClick={() => startMockEdit(user)}
+                            >
+                              Mocks
+                            </button>
                             <button className={styles.deleteBtn} onClick={() => handleDelete(user)}>
                               Delete
                             </button>
@@ -623,6 +702,86 @@ export default function AdminDashboard() {
                               </button>
                               <button className="btn btn-outline" onClick={cancelPackageEdit}>
                                 Cancel
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      )}
+                      {mockEditId === user._id && (
+                        <tr key={`${user._id}-mock`}>
+                          <td colSpan={10} className={styles.feedbackRow}>
+                            {mockError && <div className={styles.error}>{mockError}</div>}
+                            {mockNotice && <div className={styles.notice}>{mockNotice}</div>}
+
+                            <div className={styles.mockPicker}>
+                              {(user.mocks || []).map((m) => {
+                                const ready = !!m.sealCode && (m.answerKey || []).length > 0;
+                                return (
+                                  <button
+                                    key={m.number}
+                                    type="button"
+                                    className={`${styles.mockPick} ${
+                                      mockForm.mockNumber === m.number ? styles.mockPickOn : ""
+                                    } ${ready ? styles.mockReady : styles.mockNotReady}`}
+                                    onClick={() => selectMockNumber(user, m.number)}
+                                    title={
+                                      ready
+                                        ? `Mock ${m.number}: seal and key set`
+                                        : `Mock ${m.number}: ${!m.sealCode ? "no seal" : ""}${
+                                            !m.sealCode && !(m.answerKey || []).length ? ", " : ""
+                                          }${!(m.answerKey || []).length ? "no answer key" : ""}`
+                                    }
+                                  >
+                                    {m.number}
+                                  </button>
+                                );
+                              })}
+                            </div>
+
+                            <div className={styles.mockFields}>
+                              <label className={styles.mockField}>
+                                <span>Seal token for Mock {mockForm.mockNumber}</span>
+                                <input
+                                  value={mockForm.sealToken}
+                                  placeholder="7F2A9C"
+                                  onChange={(e) =>
+                                    setMockForm((f) => ({ ...f, sealToken: e.target.value.toUpperCase() }))
+                                  }
+                                />
+                                <small className={styles.muted}>
+                                  Printed on the sealed booklet as{" "}
+                                  <code>
+                                    CLAT-M{mockForm.mockNumber}-{mockForm.sealToken || "XXXXXX"}
+                                  </code>
+                                  . Encode that exact string as the QR code.
+                                </small>
+                              </label>
+
+                              <label className={styles.mockField}>
+                                <span>Answer key ({QUESTIONS_PER_MOCK} answers)</span>
+                                <textarea
+                                  rows={4}
+                                  value={mockForm.answerKey}
+                                  placeholder="ABCDABCD… or one per line, with or without question numbers"
+                                  onChange={(e) => setMockForm((f) => ({ ...f, answerKey: e.target.value }))}
+                                />
+                                <small className={styles.muted}>
+                                  {(mockForm.answerKey.toUpperCase().match(/[ABCD]/g) || []).length} /{" "}
+                                  {QUESTIONS_PER_MOCK} answers detected
+                                </small>
+                              </label>
+                            </div>
+
+                            <div className={styles.actionsCell}>
+                              <button
+                                className="btn btn-primary"
+                                disabled={savingMock}
+                                onClick={() => saveMock(user._id)}
+                              >
+                                {savingMock ? "Saving…" : `Save Mock ${mockForm.mockNumber}`}
+                              </button>
+                              <button className="btn btn-outline" onClick={cancelMockEdit}>
+                                Close
                               </button>
                             </div>
                           </td>

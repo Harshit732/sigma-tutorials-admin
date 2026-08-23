@@ -336,3 +336,104 @@
   font-weight: 700;
   cursor: default;
 }
+
+/* ---------------------------------------------------------------------------
+   Per-mock seal and answer key editor
+--------------------------------------------------------------------------- */
+
+.notice {
+  background: rgba(39, 174, 96, 0.12);
+  color: #1e8a4c;
+  border: 1px solid rgba(39, 174, 96, 0.3);
+  padding: 9px 13px;
+  border-radius: 8px;
+  font-size: 0.86rem;
+  margin-bottom: 12px;
+}
+
+.mockPicker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+/* Readiness is on the chip itself, so a mentor can see at a glance which
+   booklets are still missing a seal or a key before the box ships. */
+.mockPick {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  font-family: inherit;
+  font-weight: 700;
+  font-size: 0.85rem;
+  cursor: pointer;
+  border: 2px solid transparent;
+  background: #eef2f7;
+  color: #17233b;
+}
+
+.mockReady {
+  box-shadow: inset 0 -3px 0 #27ae60;
+}
+
+.mockNotReady {
+  box-shadow: inset 0 -3px 0 #e67e22;
+}
+
+.mockPickOn {
+  border-color: #0b3d6b;
+}
+
+.mockFields {
+  display: grid;
+  grid-template-columns: minmax(200px, 260px) minmax(0, 1fr);
+  gap: 16px;
+  margin-bottom: 14px;
+}
+
+@media (max-width: 780px) {
+  .mockFields {
+    grid-template-columns: 1fr;
+  }
+}
+
+.mockField {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+.mockField input,
+.mockField textarea {
+  padding: 9px 11px;
+  border-radius: 8px;
+  border: 1px solid var(--color-border, #e3ebf3);
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 400;
+  resize: vertical;
+}
+
+.mockField input {
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.mockField textarea {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: 0.06em;
+}
+
+.mockField small {
+  font-weight: 400;
+}
+
+.mockField code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  background: #eef2f7;
+  padding: 1px 5px;
+  border-radius: 4px;
+}
